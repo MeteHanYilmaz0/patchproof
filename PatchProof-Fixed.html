@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>PatchProof · Boundary check</title>
+<style>
+*{box-sizing:border-box} body{margin:0;background:#101418;color:#f4f4ef;font:16px/1.55 system-ui}
+main{max-width:790px;margin:auto;padding:8vh 6vw} header{color:#9ab7a0;letter-spacing:.2em;text-transform:uppercase}
+h1{font-size:clamp(36px,7vw,68px);line-height:1.05;letter-spacing:-.06em;margin:.25em 0} p{color:#c5ceca}
+article{margin:18px 0;padding:24px;border:1px solid #3b4e44;border-radius:16px;background:#18211d}
+article span{font-weight:700;letter-spacing:.14em;font-size:.8em;color:#c9dfbf} article span.missed{color:#ffd388}
+h2{overflow-wrap:anywhere} small{font-family:monospace;color:#b8d2bd;margin-left:.4em}
+code,pre{background:#101418;padding:.25em .45em;border-radius:.3em} pre{overflow:auto;padding:1em}
+footer{margin-top:30px;color:#a9b6ad;font-size:.9em}
+</style><main><header>PatchProof / Python prototype</header><h1>Green is not proof.</h1>
+<p>Baseline: <strong>3 discovered tests</strong>, suite passed. Checked 1 changed boundaries; <strong>0 survived</strong>.</p>
+<article><span class="caught">CAUGHT</span>
+    <h2>shipping.py:2 <small>&gt;= → &gt;</small></h2>
+    <p>Try the exact boundary: <code>total = 500</code>.</p>
+    <details><summary>Test output</summary><pre>..F
+======================================================================
+FAIL: test_exact_threshold (test_shipping.ShippingTests.test_exact_threshold)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File &quot;/tmp/patchproof-uzlthq0x/workspace/test_shipping.py&quot;, line 12, in test_exact_threshold
+    self.assertTrue(free_shipping(500))
+AssertionError: False is not true
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.001s
+
+FAILED (failures=1)
+</pre></details></article>
+<footer>MISSED means the test suite also passed with this deliberate mutation. It does not prove a production bug.
+CAUGHT means an assertion failed. INCONCLUSIVE means the rerun could not be classified.</footer></main></html>
