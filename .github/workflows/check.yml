@@ -1,0 +1,22 @@
+name: Trusted self-check
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Run repository tests against local fixtures
+        run: python3 -m unittest discover -s tests -v
+      - name: Build and replay the shipping demo
+        run: |
+          python3 tools/build_zipapp.py
+          python3 dist/patchproof.pyz --demo

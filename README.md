@@ -1,44 +1,72 @@
 # PatchProof
-**Your tests are green. Do they catch the boundary your patch changed?**
 
-PatchProof is a small Python prototype for reviewing ordinary logic changes.
-It checks a selected file's added or replaced lines for simple integer
-boundary conditions, deliberately flips one operator at a time, and reruns
-the existing tests. No AI API, dependency install, or GitHub access is needed.
+**Would your tests notice if `total >= 500` became `total > 500`?** PatchProof
+checks changed integer boundaries in one Python file by flipping one operator
+at a time and running the existing unittest suite. A surviving mutation is a
+test-coverage lead, not proof of a bug.
 
-## Try it with Python 3.10+
+## Try the shipping example
+
+From this checkout with Python 3.10 or newer:
+
 ```sh
-python patchproof.py demo shipping.py demo/before.txt --html PatchProof-Demo.html
+python patchproof.py --demo
 ```
-The baseline passes, but changing `total >= 500` to `total > 500` also passes.
-Open the generated HTML report or compare the included `PatchProof-Fixed.html`.
-To reproduce the fix yourself, add this test inside `ShippingTests` and rerun:
-```python
-    def test_exact_threshold(self):
-        self.assertTrue(free_shipping(500))
+
+The shipping rule grants free shipping at 500. First the demo tests only 499
+and 501; then it adds `self.assertTrue(free_shipping(500))` in a temporary
+copy. Look for these two results from the **same** mutation:
+
+```text
+MISSED       shipping.py:2  >= → >  | try total = 500
+CAUGHT       shipping.py:2  >= → >  | try total = 500
 ```
-For your own trusted checkout, save the pre-change version of the Python
-file as UTF-8 and use its path in place of `demo/before.txt`.
 
-- **MISSED**: baseline and mutated suites pass; inspect the suggested probe.
-- **CAUGHT**: a test assertion failed with the mutation.
-- **INCONCLUSIVE**: timeout, test error, unexpected test count or other runner failure.
+## Take the CLI to another checkout
 
-Scope: a file at a time, up to 12 simple comparisons, unittest discovery.
-The proposed input is a hint, not a synthesis of an assertion or proof of a bug.
-The copied tree protects ordinary checkout files from the mutation, but is
-**not a sandbox**. Run on trusted code only. The prototype does not run public
-fork PRs or post findings automatically.
+```sh
+python tools/build_zipapp.py
+python dist/patchproof.pyz --demo
+```
+
+Copy just `dist/patchproof.pyz` to a machine with Python 3.10+. The app and
+demo are bundled; building and running require no pip install, network, or AI
+API. Run it with Python, or on Unix place the executable on your PATH as
+`patchproof`. There is no package registry or release download involved.
+The app includes the full [MIT license](LICENSE); open the .pyz as a ZIP and
+read the top-level `LICENSE` entry.
+
+## Review one file
+
+```sh
+python dist/patchproof.pyz demo shipping.py demo/before.txt --html report.html
+```
+
+Replace `demo` with a **trusted** project directory, `shipping.py` with the
+file relative to that directory, and `demo/before.txt` with a UTF-8 snapshot
+of the file before your patch (path relative to the current working directory
+or absolute). Save the optional HTML report outside the project.
+[Example report](PatchProof-Demo.html) · [After adding the test](PatchProof-Fixed.html)
+
+| Result | Meaning |
+| --- | --- |
+| MISSED | Baseline and mutated suites both passed. Try the suggested boundary input. |
+| CAUGHT | An assertion failed with the mutation. |
+| INCONCLUSIVE | Timeout, runner error, changed test count, or another result that could not be classified. |
+
+Checks at most 12 supported comparisons on added/replaced lines. The runner
+uses unittest discovery and requires a passing, nonempty baseline. Exit code
+0 means the check completed, including a MISSED result; 2 means the command
+could not complete the check. The temporary checkout copy **is not a sandbox**:
+the tests execute as you. Do not run it on fork PRs or other untrusted code.
 
 ## Development
+
 ```sh
 python -m unittest discover -s tests -v
 ```
 
-Next after review: add Git diff reader, support pytest through an explicit
-trusted runner, then compare a compact PR summary against a changed-lines
-mutation reporting baseline using non-security examples.
-
-## Project status
-Early prototype. The mutation result is a review signal, not a production-bug verdict.
-GitHub automation, broader language support and licensing are not included in this initial snapshot.
+CI runs the repository's tests and packaged shipping demo only after pushes
+to main. It does not execute incoming PR code, publish packages, or post
+findings. Git diff input, pytest and broader language support are outside
+this prototype's scope.

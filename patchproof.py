@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 from dataclasses import dataclass
 
 OPS = {ast.Gt: (">", ">="), ast.GtE: (">=", ">"), ast.Lt: ("<", "<="), ast.LtE: ("<=", "<")}
@@ -114,13 +115,47 @@ CAUGHT means an assertion failed. INCONCLUSIVE means the rerun could not be clas
                     encoding="utf-8")
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+DEMO_FILES = ("shipping.py", "test_shipping.py", "before.txt")
+
+
+def copy_demo(fixture, destination):
+    for name in DEMO_FILES:
+        (destination / name).write_bytes((fixture / name).read_bytes())
+
+
+def demo():
+    """Replay the checked-in example without changing the caller's working tree."""
+    with tempfile.TemporaryDirectory(prefix="patchproof-demo-") as tmp:
+        project = pathlib.Path(tmp)
+        location = pathlib.Path(__file__).resolve().parent
+        if location.is_file():  # In a single-file zipapp, the parent is the archive.
+            with zipfile.ZipFile(location) as archive:
+                copy_demo(zipfile.Path(archive) / "demo", project)
+        else:
+            copy_demo(location / "demo", project)
+        args = [str(project), "shipping.py", str(project / "before.txt")]
+        print("1. Only 499 and 501 are tested.")
+        result = main(args)
+        if result != 0:
+            return result
+        with (project / "test_shipping.py").open("a", encoding="utf-8") as tests:
+            tests.write("\n    def test_exact_threshold(self):\n"
+                        "        self.assertTrue(free_shipping(500))\n")
+        print("2. Add an assertion for exactly 500 and run the same check.")
+        return main(args)
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     epilog="Run with --demo alone to replay the bundled shipping example.")
     parser.add_argument("project", type=pathlib.Path, help="Trusted checkout; unittest executes its code")
     parser.add_argument("file", type=pathlib.Path, help="Python file relative to the checkout")
     parser.add_argument("before", type=pathlib.Path, help="UTF-8 snapshot of that file before the patch")
     parser.add_argument("--html", type=pathlib.Path, help="Optional static report path outside tested code")
-    args = parser.parse_args()
+    if argv == ["--demo"]:
+        return demo()
+    args = parser.parse_args(argv)
     root = args.project.resolve()
     target = (root / args.file).resolve()
     try:
